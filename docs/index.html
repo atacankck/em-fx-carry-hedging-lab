@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EM FX Carry, UIP/PPP, GARCH(1,1) &amp; Garman–Kohlhagen Hedging Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f7f6f2;
+    --surface: #ffffff;
+    --navy: #0f1f38;
+    --ink: #111827;
+    --muted: #526074;
+    --border: #e3e6ec;
+    --teal: #0f766e;
+    --crimson: #b91c1c;
+    --amber: #b45309;
+    --blue: #1d4ed8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Inter', -apple-system, sans-serif;
+    line-height: 1.5;
+  }
+  .masthead {
+    background: linear-gradient(135deg, #101e36 0%, #1d2d44 100%);
+    color: #fff;
+    padding: 34px 24px 30px;
+    border-bottom: 3px solid #0f766e;
+  }
+  .wrap { max-width: 1240px; margin: 0 auto; }
+  .eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #93d5c8;
+    margin-bottom: 8px;
+  }
+  h1 {
+    font-family: 'Source Serif 4', Georgia, serif;
+    font-size: clamp(26px, 3.6vw, 40px);
+    margin: 0 0 10px;
+    line-height: 1.12;
+  }
+  .subtitle { color: #d5dfef; max-width: 850px; margin: 0 0 14px; font-size: 15px; }
+  .meta-row { display: flex; flex-wrap: wrap; gap: 8px 14px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #a7bcd9; }
+  .pill { background: rgba(255,255,255,0.1); padding: 4px 10px; border-radius: 999px; color: #f0f6ff; font-size: 11px; }
+  main { padding: 24px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 22px; }
+  @media (max-width: 820px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 520px) { .kpi-grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    box-shadow: 0 1px 3px rgba(15, 31, 56, 0.04);
+    min-width: 0;
+  }
+  .mb-22 { margin-bottom: 22px; }
+  .kpi-label { font-size: 11px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .kpi-val { font-family: 'JetBrains Mono', monospace; font-size: 24px; font-weight: 600; color: var(--navy); font-variant-numeric: tabular-nums; }
+  .kpi-val.pos { color: var(--teal); }
+  .kpi-val.neg { color: var(--crimson); }
+  .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+  h2 { font-family: 'Source Serif 4', Georgia, serif; font-size: 21px; margin: 0; color: var(--navy); }
+  .sec-note { font-size: 13px; color: var(--muted); margin: 2px 0 0; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-bottom: 22px; }
+  .chart-box { position: relative; height: 315px; width: 100%; }
+  .chart-box-sm { position: relative; height: 270px; width: 100%; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); background: #fafbfc; font-weight: 600; }
+  th:first-child, td:first-child { text-align: left; font-weight: 600; color: var(--navy); }
+  .pos-txt { color: var(--teal); font-weight: 600; }
+  .neg-txt { color: var(--crimson); font-weight: 600; }
+  .mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+
+  .hedge-grid { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.35fr); gap: 20px; align-items: start; }
+  .hedge-grid > div { min-width: 0; }
+  @media (max-width: 920px) { .hedge-grid, .grid-2 { grid-template-columns: 1fr; } }
+  .ctrl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+  @media (max-width: 480px) { .ctrl-grid { grid-template-columns: 1fr; } }
+  .field { min-width: 0; }
+  .field label { display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .field input, .field select {
+    width: 100%;
+    min-width: 0;
+    padding: 7px 9px;
+    border: 1px solid #cfd6e3;
+    border-radius: 7px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--navy);
+    background: #fff;
+  }
+  .btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
+  .btn {
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--navy);
+    padding: 6px 12px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn.active, .btn.primary { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .greeks-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .greek-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; }
+  .greek-box .g-name { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+  .greek-box .g-val { font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 600; color: var(--navy); margin-top: 2px; }
+  .summary-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .callout {
+    background: #f4f8fb;
+    border-left: 3px solid var(--navy);
+    padding: 10px 14px;
+    border-radius: 0 8px 8px 0;
+    font-size: 12.5px;
+    color: #334155;
+    margin-top: 12px;
+  }
+  footer { text-align: center; padding: 22px 20px 36px; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap">
+    <div class="eyebrow">FX &amp; Rates Quantitative Research · Central Bank Carry, UIP/PPP &amp; Derivatives</div>
+    <h1>Emerging-Market FX Carry, Volatility &amp; Hedging Lab</h1>
+    <p class="subtitle">
+      Empirical analysis of TRY carry-trade monetary regimes funded at official NY Fed (EFFR) and ECB (Deposit Facility) rates, Fama (1984) Uncovered Interest Parity HAC regressions, PPP real exchange rate dynamics, MLE GARCH(1,1) crash-tail modeling, and a live Garman–Kohlhagen corporate hedging simulator.
+    </p>
+    <div class="meta-row" id="metaRow"><span class="pill">Loading central bank &amp; FX datasets…</span></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="kpi-grid" id="kpiGrid"></section>
+
+  <!-- INTERACTIVE GARMAN-KOHLHAGEN CORPORATE HEDGING SIMULATOR -->
+  <section class="card mb-22">
+    <div class="section-head">
+      <div>
+        <h2>Interactive Garman–Kohlhagen FX Options &amp; Corporate Hedging Simulator</h2>
+        <p class="sec-note">Pre-loaded with live TCMB/Yahoo spot, CBRT 1-Week Repo, NY Fed EFFR / ECB DFR, and GARCH(1,1) volatility. Compare Unhedged vs. CIP Forward vs. Protective Option vs. exact Zero-Cost Collar.</p>
+      </div>
+      <div class="btn-group">
+        <button class="btn active" id="btnPairUsd">USD / TRY</button>
+        <button class="btn" id="btnPairEur">EUR / TRY</button>
+        <button class="btn active" id="btnRoleImp">Importer (Pay FX)</button>
+        <button class="btn" id="btnRoleExp">Exporter (Receive FX)</button>
+      </div>
+    </div>
+
+    <div class="hedge-grid">
+      <div>
+        <div class="ctrl-grid">
+          <div class="field"><label>Spot Rate (S)</label><input type="number" id="inSpot" step="0.05" /></div>
+          <div class="field"><label>Notional (FX Units)</label><input type="number" id="inNotional" value="1000000" step="100000" /></div>
+          <div class="field"><label>Domestic Rate r_d (%)</label><input type="number" id="inRd" step="0.25" /></div>
+          <div class="field"><label>Foreign Rate r_f (%)</label><input type="number" id="inRf" step="0.10" /></div>
+          <div class="field"><label>Implied Vol σ (%)</label><input type="number" id="inVol" step="0.5" /></div>
+          <div class="field"><label>Tenor (Months)</label>
+            <select id="inTenor">
+              <option value="1">1 Month</option>
+              <option value="3" selected>3 Months</option>
+              <option value="6">6 Months</option>
+              <option value="12">12 Months</option>
+            </select>
+          </div>
+          <div class="field"><label>OTM Strike Buffer (%)</label><input type="number" id="inOtm" value="5.0" step="0.5" min="0" max="25" /></div>
+          <div class="field"><label>Protective Strike (K)</label><input type="text" id="outStrike" readonly style="background:#f8fafc" /></div>
+        </div>
+        <div class="kpi-label" style="margin-top:8px;">Analytical Garman–Kohlhagen Greeks (Protective Option Leg)</div>
+        <div class="greeks-grid" id="greeksGrid"></div>
+        <div class="callout" id="hedgeCallout"></div>
+      </div>
+
+      <div>
+        <div class="summary-strip" id="hedgeSummary"></div>
+        <div class="chart-box-sm"><canvas id="payoffChart"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CARRY TRADE & GARCH VOLATILITY -->
+  <section class="grid-2">
+    <div class="card">
+      <div class="section-head">
+        <div>
+          <h2>TRY Carry Trade Total Return vs. Spot-Only (Base = 100)</h2>
+          <p class="sec-note">USD-funded (CBRT − NY Fed EFFR) and EUR-funded (CBRT − ECB DFR) carry vs. uninvested TRY spot.</p>
+        </div>
+      </div>
+      <div class="chart-box"><canvas id="carryChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="section-head">
+        <div>
+          <h2>USD/TRY Conditional Volatility: MLE GARCH(1,1) vs. EWMA</h2>
+          <p class="sec-note">Annualized conditional volatility (%) capturing 2018 &amp; 2021 shocks and post-2023 managed compression.</p>
+        </div>
+      </div>
+      <div class="chart-box"><canvas id="volChart"></canvas></div>
+    </div>
+  </section>
+
+  <!-- CARRY REGIME BREAKDOWN TABLE -->
+  <section class="card mb-22">
+    <div class="section-head">
+      <div>
+        <h2>Monetary Regime Decomposition: USD-Funded TRY Carry Trade</h2>
+        <p class="sec-note">High carry does not rescue unorthodox negative real-rate regimes—but generates strong positive Sharpe once policy turns orthodox.</p>
+      </div>
+    </div>
+    <div class="table-wrap"><table id="regimeTable"></table></div>
+  </section>
+
+  <!-- FAMA UIP REGRESSION & PPP REAL EXCHANGE RATE -->
+  <section class="grid-2">
+    <div class="card">
+      <div class="section-head">
+        <div>
+          <h2>Fama (1984) UIP Test: Spread vs. Next-Month FX Depreciation</h2>
+          <p class="sec-note">Monthly USD/TRY OLS with Newey–West HAC SEs (4 lags) vs. theoretical UIP 45° line (β = 1).</p>
+        </div>
+      </div>
+      <div class="chart-box"><canvas id="uipChart"></canvas></div>
+      <div class="callout" id="uipCallout"></div>
+    </div>
+    <div class="card">
+      <div class="section-head">
+        <div>
+          <h2>Bilateral PPP &amp; Real Exchange Rate Index (Dec 2016 = 100)</h2>
+          <p class="sec-note">Values below 100 indicate real TRY depreciation vs. US inflation differential; post-2023 rise reflects real appreciation.</p>
+        </div>
+      </div>
+      <div class="chart-box"><canvas id="pppChart"></canvas></div>
+    </div>
+  </section>
+
+  <!-- EM PEER COMPARISON & CRASH TAIL TABLE -->
+  <section class="card mb-22">
+    <div class="section-head">
+      <div>
+        <h2>EM Peer FX Comparison &amp; Crash-Tail Risk Metrics (10-Year Daily)</h2>
+        <p class="sec-note">Benchmarking USD/TRY and EUR/TRY against Brazil (BRL), South Africa (ZAR), and Mexico (MXN).</p>
+      </div>
+    </div>
+    <div class="table-wrap"><table id="peersTable"></table></div>
+  </section>
+</main>
+
+<footer>
+  Built by <strong>İsmail Atacan Küçük</strong> · Official Data: CBRT (TCMB), Federal Reserve Bank of New York, European Central Bank, World Bank &amp; Yahoo Finance.
+</footer>
+
+<script>
+let FX_DATA = null;
+let ACTIVE_PAIR = "USDTRY";
+let ACTIVE_ROLE = "importer";
+let payoffChart = null;
+
+// --- Accurate Abramowitz-Stegun normal CDF & PDF ---
+function normPdf(x) { return Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI); }
+function normCdf(x) {
+  const sign = x < 0 ? -1 : 1;
+  const ax = Math.abs(x) / Math.sqrt(2);
+  const t = 1 / (1 + 0.3275911 * ax);
+  const y = 1 - (((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t) * Math.exp(-ax * ax);
+  return 0.5 * (1 + sign * y);
+}
+
+function garmanKohlhagenJS(S, K, T, rd, rf, vol, type) {
+  const sqrtT = Math.sqrt(T);
+  const dfD = Math.exp(-rd * T);
+  const dfF = Math.exp(-rf * T);
+  const fwd = S * Math.exp((rd - rf) * T);
+  const d1 = (Math.log(S / K) + (rd - rf + 0.5 * vol * vol) * T) / (vol * sqrtT);
+  const d2 = d1 - vol * sqrtT;
+  const nd1p = normPdf(d1);
+
+  let price, delta, thetaAnn, rhoD, rhoF;
+  if (type === "call") {
+    const N1 = normCdf(d1), N2 = normCdf(d2);
+    price = S * dfF * N1 - K * dfD * N2;
+    delta = dfF * N1;
+    thetaAnn = -(S * dfF * nd1p * vol) / (2 * sqrtT) + rf * S * dfF * N1 - rd * K * dfD * N2;
+    rhoD = K * T * dfD * N2;
+    rhoF = -S * T * dfF * N1;
+  } else {
+    const Nm1 = normCdf(-d1), Nm2 = normCdf(-d2);
+    price = K * dfD * Nm2 - S * dfF * Nm1;
+    delta = -dfF * Nm1;
+    thetaAnn = -(S * dfF * nd1p * vol) / (2 * sqrtT) - rf * S * dfF * Nm1 + rd * K * dfD * Nm2;
+    rhoD = -K * T * dfD * Nm2;
+    rhoF = S * T * dfF * Nm1;
+  }
+  const gamma = (dfF * nd1p) / (S * vol * sqrtT);
+  const vega1pct = S * dfF * nd1p * sqrtT * 0.01;
+  return { price, fwd, delta, gamma, vega1pct, thetaDaily: thetaAnn / 365, rhoD1pct: rhoD * 0.01, rhoF1pct: rhoF * 0.01 };
+}
+
+function solveZeroCostCollarJS(S, T, rd, rf, vol, kProt, role) {
+  const fwd = S * Math.exp((rd - rf) * T);
+  if (role === "importer") {
+    const target = garmanKohlhagenJS(S, kProt, T, rd, rf, vol, "call").price;
+    let lo = S * 0.05, hi = fwd * 2.5;
+    for (let i = 0; i < 65; i++) {
+      const mid = 0.5 * (lo + hi);
+      if (garmanKohlhagenJS(S, mid, T, rd, rf, vol, "put").price < target) lo = mid; else hi = mid;
+    }
+    return { floor: 0.5 * (lo + hi), cap: kProt };
+  } else {
+    const target = garmanKohlhagenJS(S, kProt, T, rd, rf, vol, "put").price;
+    let lo = S * 0.05, hi = fwd * 5.0;
+    for (let i = 0; i < 65; i++) {
+      const mid = 0.5 * (lo + hi);
+      if (garmanKohlhagenJS(S, mid, T, rd, rf, vol, "call").price > target) lo = mid; else hi = mid;
+    }
+    return { floor: kProt, cap: 0.5 * (lo + hi) };
+  }
+}
+
+function loadPairDefaults(pair) {
+  ACTIVE_PAIR = pair;
+  const m = FX_DATA.live_market_inputs;
+  document.getElementById("btnPairUsd").classList.toggle("active", pair === "USDTRY");
+  document.getElementById("btnPairEur").classList.toggle("active", pair === "EURTRY");
+  if (pair === "USDTRY") {
+    document.getElementById("inSpot").value = m.usdtry_spot.toFixed(4);
+    document.getElementById("inRd").value = m.cbrt_repo_pct.toFixed(2);
+    document.getElementById("inRf").value = m.nyfed_effr_pct.toFixed(2);
+    // Floor interactive implied vol at realistic market option IV (14% if compressed spot vol < 10%)
+    document.getElementById("inVol").value = Math.max(m.usdtry_garch_vol_pct, 14.0).toFixed(1);
+  } else {
+    document.getElementById("inSpot").value = m.eurtry_spot.toFixed(4);
+    document.getElementById("inRd").value = m.cbrt_repo_pct.toFixed(2);
+    document.getElementById("inRf").value = m.ecb_dfr_pct.toFixed(2);
+    document.getElementById("inVol").value = Math.max(m.eurtry_garch_vol_pct, 15.0).toFixed(1);
+  }
+  recomputeHedge();
+}
+
+function recomputeHedge() {
+  const S = Math.max(parseFloat(document.getElementById("inSpot").value) || 50, 0.1);
+  const notional = Math.max(parseFloat(document.getElementById("inNotional").value) || 1000000, 1000);
+  const rd = (parseFloat(document.getElementById("inRd").value) || 36) / 100;
+  const rf = (parseFloat(document.getElementById("inRf").value) || 4) / 100;
+  const vol = Math.max((parseFloat(document.getElementById("inVol").value) || 15) / 100, 0.01);
+  const months = parseInt(document.getElementById("inTenor").value, 10) || 3;
+  const T = months / 12;
+  const otm = (parseFloat(document.getElementById("inOtm").value) || 5) / 100;
+
+  const fwd = S * Math.exp((rd - rf) * T);
+  const kProt = ACTIVE_ROLE === "importer" ? fwd * (1 + otm) : fwd * (1 - otm);
+  document.getElementById("outStrike").value = kProt.toFixed(4);
+
+  const optType = ACTIVE_ROLE === "importer" ? "call" : "put";
+  const gk = garmanKohlhagenJS(S, kProt, T, rd, rf, vol, optType);
+  const collar = solveZeroCostCollarJS(S, T, rd, rf, vol, kProt, ACTIVE_ROLE);
+  const totalPremTry = gk.price * notional;
+  const fvPrem = gk.price * Math.exp(rd * T);
+  const ccy = ACTIVE_PAIR === "USDTRY" ? "USD" : "EUR";
+
+  document.getElementById("hedgeSummary").innerHTML = `
+    <div class="greek-box"><div class="g-name">CIP Forward (${months}M)</div><div class="g-val">₺${fwd.toFixed(4)}</div></div>
+    <div class="greek-box"><div class="g-name">Forward Points</div><div class="g-val">+${(fwd - S).toFixed(4)}</div></div>
+    <div class="greek-box"><div class="g-name">${optType.toUpperCase()} Premium</div><div class="g-val">₺${gk.price.toFixed(3)} (${(gk.price / S * 100).toFixed(2)}%)</div></div>
+    <div class="greek-box"><div class="g-name">Zero-Cost Collar</div><div class="g-val">${collar.floor.toFixed(2)} – ${collar.cap.toFixed(2)}</div></div>
+  `;
+
+  document.getElementById("greeksGrid").innerHTML = [
+    ["Spot Delta (Δ)", gk.delta.toFixed(4)],
+    ["Gamma (Γ)", gk.gamma.toFixed(5)],
+    ["Vega (+1% σ)", `₺${gk.vega1pct.toFixed(4)}`],
+    ["Daily Theta (Θ)", `₺${gk.thetaDaily.toFixed(4)}`],
+    ["Dom. Rho (+1% r_d)", `₺${gk.rhoD1pct.toFixed(4)}`],
+    ["For. Rho (+1% r_f)", `₺${gk.rhoF1pct.toFixed(4)}`]
+  ].map(([k, v]) => `<div class="greek-box"><div class="g-name">${k}</div><div class="g-val">${v}</div></div>`).join("");
+
+  document.getElementById("hedgeCallout").innerHTML =
+    ACTIVE_ROLE === "importer"
+      ? `<strong>Importer Hedge (${notional.toLocaleString("en-US")} ${ccy} payable in ${months}M):</strong> Outright forward locks <strong>₺${fwd.toFixed(4)}</strong>. Buying a ${kProt.toFixed(2)} Call caps worst-case FX at <strong>₺${(kProt + fvPrem).toFixed(2)}</strong> (upfront cost <strong>₺${Math.round(totalPremTry).toLocaleString("en-US")}</strong>). Selling a ${collar.floor.toFixed(2)} Put creates a <strong>Zero-Cost Collar</strong> bounding cost between ₺${collar.floor.toFixed(2)} and ₺${collar.cap.toFixed(2)}.`
+      : `<strong>Exporter Hedge (${notional.toLocaleString("en-US")} ${ccy} receivable in ${months}M):</strong> Outright forward locks <strong>₺${fwd.toFixed(4)}</strong>. Buying a ${kProt.toFixed(2)} Put guarantees minimum net proceeds of <strong>₺${(kProt - fvPrem).toFixed(2)}</strong> (upfront cost <strong>₺${Math.round(totalPremTry).toLocaleString("en-US")}</strong>). Selling a ${collar.cap.toFixed(2)} Call creates a <strong>Zero-Cost Collar</strong> between ₺${collar.floor.toFixed(2)} and ₺${collar.cap.toFixed(2)}.`;
+
+  // Build payoff curve across terminal spot grid
+  const labels = [], unhedged = [], forwardC = [], optC = [], collarC = [];
+  for (let i = 0; i <= 28; i++) {
+    const st = S * (0.76 + 0.025 * i);
+    labels.push(st.toFixed(1));
+    unhedged.push(+st.toFixed(3));
+    forwardC.push(+fwd.toFixed(3));
+    if (ACTIVE_ROLE === "importer") {
+      optC.push(+(Math.min(st, kProt) + fvPrem).toFixed(3));
+      collarC.push(+(Math.max(collar.floor, Math.min(st, collar.cap))).toFixed(3));
+    } else {
+      optC.push(+(Math.max(st, kProt) - fvPrem).toFixed(3));
+      collarC.push(+(Math.min(collar.cap, Math.max(st, collar.floor))).toFixed(3));
+    }
+  }
+
+  const yTitle = ACTIVE_ROLE === "importer" ? "Effective TRY Cost / 1 FX" : "Effective TRY Proceeds / 1 FX";
+  if (!payoffChart) {
+    payoffChart = new Chart(document.getElementById("payoffChart"), {
+      type: "line",
+      data: {
+        labels,
+        datasets: [
+          { label: "Unhedged", data: unhedged, borderColor: "#94a3b8", borderDash: [5, 4], borderWidth: 1.8, pointRadius: 0 },
+          { label: "CIP Forward Lock", data: forwardC, borderColor: "#1d4ed8", borderWidth: 2.0, pointRadius: 0 },
+          { label: "Protective Option (incl. FV Prem.)", data: optC, borderColor: "#0f766e", borderWidth: 2.4, pointRadius: 0 },
+          { label: "Zero-Cost Collar", data: collarC, borderColor: "#b45309", borderWidth: 2.4, pointRadius: 0 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        layout: { padding: { top: 6 } },
+        interaction: { mode: "index", intersect: false },
+        plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } },
+        scales: {
+          x: { ticks: { maxTicksLimit: 8 }, title: { display: true, text: `Terminal ${ACTIVE_PAIR} Spot at Maturity`, font: { size: 11 } }, grid: { display: false } },
+          y: { title: { display: true, text: yTitle, font: { size: 11 } }, grid: { color: "#eef1f6" } }
+        }
+      }
+    });
+  } else {
+    payoffChart.data.labels = labels;
+    payoffChart.data.datasets[0].data = unhedged;
+    payoffChart.data.datasets[1].data = forwardC;
+    payoffChart.data.datasets[2].data = optC;
+    payoffChart.data.datasets[3].data = collarC;
+    payoffChart.options.scales.x.title.text = `Terminal ${ACTIVE_PAIR} Spot at Maturity`;
+    payoffChart.options.scales.y.title.text = yTitle;
+    payoffChart.update("none");
+  }
+}
+
+function renderDashboard(d) {
+  FX_DATA = d;
+  const m = d.live_market_inputs;
+  const g = d.garch_usdtry;
+  const uip = d.uip_usdtry;
+  const pivotReg = d.carry_regimes_usd[d.carry_regimes_usd.length - 1];
+
+  document.getElementById("metaRow").innerHTML = `
+    <span class="pill">Spot as of ${m.as_of_date}: USD/TRY ${m.usdtry_spot} · EUR/TRY ${m.eurtry_spot}</span>
+    <span class="pill">CBRT ${m.cbrt_repo_pct}% · NY Fed EFFR ${m.nyfed_effr_pct}% · ECB DFR ${m.ecb_dfr_pct}%</span>
+    <span class="pill">Carry Spreads: USD +${m.usd_try_spread_pp} pp · EUR +${m.eur_try_spread_pp} pp</span>
+  `;
+
+  document.getElementById("kpiGrid").innerHTML = [
+    { label: "USD–TRY Carry Spread", val: `+${m.usd_try_spread_pp.toFixed(2)} pp`, cls: "pos", sub: `CBRT ${m.cbrt_repo_pct}% − NY Fed EFFR ${m.nyfed_effr_pct}%` },
+    { label: "2023–2026 Pivot Carry", val: `${pivotReg.total_carry_return_pct >= 0 ? "+" : ""}${pivotReg.total_carry_return_pct}%`, cls: "pos", sub: `USD-funded Sharpe ${pivotReg.sharpe >= 0 ? "+" : ""}${pivotReg.sharpe} (vs. −50% in 2021–23)` },
+    { label: "Fama UIP Slope (β)", val: uip.beta.toFixed(3), cls: "neg", sub: `HAC SE ${uip.beta_se.toFixed(3)} · H₀: β=1 rejected (p=${uip.p_val_beta_eq_1_uip.toFixed(4)})` },
+    { label: "GARCH(1,1) Persistence", val: g.persistence.toFixed(4), cls: "", sub: `α=${g.alpha} + β=${g.beta} · Half-life ${g.half_life_days}d` },
+    { label: "USD/TRY Tail Risk", val: `${g.tails.days_gt_3pct_depreciation} days`, cls: "neg", sub: `>3% daily TRY selloff · Excess Kurtosis ${g.tails.excess_kurtosis}` },
+    { label: "3M USD/TRY CIP Forward", val: `₺${m.usdtry_3m_cip_fwd.toFixed(4)}`, cls: "", sub: `Spot ₺${m.usdtry_spot} · +${(m.usdtry_3m_cip_fwd - m.usdtry_spot).toFixed(3)} fwd pts` }
+  ].map(k => `<div class="card"><div class="kpi-label">${k.label}</div><div class="kpi-val ${k.cls}">${k.val}</div><div class="kpi-sub">${k.sub}</div></div>`).join("");
+
+  // 1. Carry Index Chart
+  const tw = d.timeseries_weekly;
+  new Chart(document.getElementById("carryChart"), {
+    type: "line",
+    data: {
+      labels: tw.dates,
+      datasets: [
+        { label: "USD-Funded TRY Carry", data: tw.usd_carry_index, borderColor: "#0f766e", borderWidth: 2.3, pointRadius: 0 },
+        { label: "EUR-Funded TRY Carry", data: tw.eur_carry_index, borderColor: "#1d4ed8", borderWidth: 2.0, pointRadius: 0 },
+        { label: "TRY Spot Only (Uninvested)", data: tw.usd_spot_only, borderColor: "#b91c1c", borderDash: [4, 4], borderWidth: 1.7, pointRadius: 0 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } },
+      scales: { x: { ticks: { maxTicksLimit: 6, maxRotation: 0 }, grid: { display: false } }, y: { grid: { color: "#eef1f6" } } }
+    }
+  });
+
+  // 2. GARCH vs EWMA Volatility Chart
+  new Chart(document.getElementById("volChart"), {
+    type: "line",
+    data: {
+      labels: tw.dates,
+      datasets: [
+        { label: "MLE GARCH(1,1) Vol (%)", data: tw.garch_vol_pct, borderColor: "#0f1f38", borderWidth: 2.2, pointRadius: 0 },
+        { label: "RiskMetrics EWMA (λ=0.94)", data: tw.ewma_vol_pct, borderColor: "#b45309", borderWidth: 1.6, borderDash: [3, 3], pointRadius: 0 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } },
+      scales: { x: { ticks: { maxTicksLimit: 6, maxRotation: 0 }, grid: { display: false } }, y: { ticks: { callback: v => `${v}%` }, grid: { color: "#eef1f6" } } }
+    }
+  });
+
+  // 3. Regime Table
+  document.getElementById("regimeTable").innerHTML = `
+    <thead><tr><th>Monetary Regime</th><th>Window</th><th>Days</th><th>Avg Spread</th><th>Spot Return</th><th>Total Carry Return</th><th>Ann. Vol</th><th>Sharpe</th></tr></thead>
+    <tbody>
+      ${d.carry_regimes_usd.map(r => `<tr>
+        <td>${r.regime}</td>
+        <td class="mono">${r.start} → ${r.end}</td>
+        <td class="mono">${r.days}</td>
+        <td class="mono">+${r.avg_rate_spread_pp.toFixed(2)} pp</td>
+        <td class="neg-txt mono">${r.spot_return_pct.toFixed(2)}%</td>
+        <td class="${r.total_carry_return_pct >= 0 ? "pos-txt" : "neg-txt"} mono">${r.total_carry_return_pct >= 0 ? "+" : ""}${r.total_carry_return_pct.toFixed(2)}%</td>
+        <td class="mono">${r.ann_vol_pct.toFixed(2)}%</td>
+        <td class="${r.sharpe >= 0 ? "pos-txt" : "neg-txt"} mono">${r.sharpe >= 0 ? "+" : ""}${r.sharpe.toFixed(2)}</td>
+      </tr>`).join("")}
+    </tbody>
+  `;
+
+  // 4. Fama UIP Scatter + OLS Line + 45-degree UIP Theory Line
+  const pts = uip.scatter_points.map(p => ({ x: p.spread_ann_pct / 12, y: p.dep_next_m_pct }));
+  const xMin = Math.min(...pts.map(p => p.x));
+  const xMax = Math.max(...pts.map(p => p.x));
+  const olsLine = [
+    { x: xMin, y: uip.alpha_monthly_pct + uip.beta * xMin },
+    { x: xMax, y: uip.alpha_monthly_pct + uip.beta * xMax }
+  ];
+  const theoryLine = [{ x: xMin, y: xMin }, { x: xMax, y: xMax }];
+
+  new Chart(document.getElementById("uipChart"), {
+    type: "scatter",
+    data: {
+      datasets: [
+        { label: "Monthly Realizations", data: pts, backgroundColor: "rgba(15,31,56,0.55)", pointRadius: 3.5 },
+        { label: `OLS Fit (β = ${uip.beta.toFixed(2)})`, data: olsLine, type: "line", borderColor: "#b91c1c", borderWidth: 2.3, pointRadius: 0 },
+        { label: "UIP Null (β = 1.0)", data: theoryLine, type: "line", borderColor: "#0f766e", borderDash: [5, 5], borderWidth: 2.0, pointRadius: 0 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } },
+      scales: {
+        x: { title: { display: true, text: "Monthly Rate Spread (r_TRY − r_USD) / 12 (%)", font: { size: 11 } } },
+        y: { title: { display: true, text: "Next-Month USD/TRY Depreciation (%)", font: { size: 11 } }, grid: { color: "#eef1f6" } }
+      }
+    }
+  });
+  document.getElementById("uipCallout").innerHTML =
+    `<strong>UIP Econometric Finding (${uip.n_months} months, ${uip.start_month}–${uip.end_month}):</strong> Estimated <code>β = ${uip.beta.toFixed(3)}</code> (Newey–West HAC SE <code>${uip.beta_se.toFixed(3)}</code>). The UIP hypothesis <code>H₀: β = 1</code> is strongly rejected (<code>t = ${uip.t_stat_beta_eq_1_uip}</code>, <code>p = ${uip.p_val_beta_eq_1_uip.toFixed(4)}</code>), confirming the Fama forward-premium anomaly across Türkiye's policy regime shifts (EUR/TRY yields <code>β = ${d.uip_eurtry.beta.toFixed(3)}</code>, <code>t = ${d.uip_eurtry.t_stat_beta_eq_1_uip}</code>).`;
+
+  // 5. PPP Real FX Chart
+  new Chart(document.getElementById("pppChart"), {
+    type: "line",
+    data: {
+      labels: d.ppp_real_fx.map(x => x.month),
+      datasets: [
+        { label: "Bilateral Real TRY Index (Dec 2016 = 100)", data: d.ppp_real_fx.map(x => x.real_fx_index), borderColor: "#0f766e", backgroundColor: "rgba(15,118,110,0.09)", fill: true, borderWidth: 2.2, pointRadius: 0 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } },
+      scales: { x: { ticks: { maxTicksLimit: 6, maxRotation: 0 }, grid: { display: false } }, y: { grid: { color: "#eef1f6" } } }
+    }
+  });
+
+  // 6. EM Peers Table
+  document.getElementById("peersTable").innerHTML = `
+    <thead><tr><th>FX Pair</th><th>10Y Start</th><th>Latest Spot</th><th>10Y Cumulative Move</th><th>Ann. Realized Vol</th><th>Worst 1-Day Depreciation</th></tr></thead>
+    <tbody>
+      ${d.em_peers.map(p => `<tr>
+        <td>${p.pair}</td>
+        <td class="mono">${p.start_rate.toFixed(4)}</td>
+        <td class="mono">${p.latest_rate.toFixed(4)}</td>
+        <td class="${p.cumulative_move_pct > 50 ? "neg-txt" : ""} mono">${p.cumulative_move_pct >= 0 ? "+" : ""}${p.cumulative_move_pct}%</td>
+        <td class="mono">${p.ann_vol_pct.toFixed(2)}%</td>
+        <td class="neg-txt mono">+${p.worst_1d_shock_pct.toFixed(2)}%</td>
+      </tr>`).join("")}
+    </tbody>
+  `;
+
+  // Wire up interactive hedging controls
+  document.getElementById("btnPairUsd").addEventListener("click", () => loadPairDefaults("USDTRY"));
+  document.getElementById("btnPairEur").addEventListener("click", () => loadPairDefaults("EURTRY"));
+  document.getElementById("btnRoleImp").addEventListener("click", () => {
+    ACTIVE_ROLE = "importer";
+    document.getElementById("btnRoleImp").classList.add("active");
+    document.getElementById("btnRoleExp").classList.remove("active");
+    recomputeHedge();
+  });
+  document.getElementById("btnRoleExp").addEventListener("click", () => {
+    ACTIVE_ROLE = "exporter";
+    document.getElementById("btnRoleExp").classList.add("active");
+    document.getElementById("btnRoleImp").classList.remove("active");
+    recomputeHedge();
+  });
+  ["inSpot", "inNotional", "inRd", "inRf", "inVol", "inTenor", "inOtm"].forEach(id => {
+    document.getElementById(id).addEventListener("input", recomputeHedge);
+    document.getElementById(id).addEventListener("change", recomputeHedge);
+  });
+  loadPairDefaults("USDTRY");
+}
+
+fetch("./data/fx_lab_data.json")
+  .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+  .then(renderDashboard)
+  .catch(err => {
+    document.getElementById("metaRow").innerHTML = `<span class="pill" style="background:#b91c1c">Failed to load fx_lab_data.json: ${err.message}</span>`;
+  });
+</script>
+</body>
+</html>
